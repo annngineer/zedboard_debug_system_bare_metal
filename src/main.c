@@ -4,16 +4,58 @@
 
 Программа выполняет следующие действия:
 * инициаизация UART (баудрейт 115200) и платформы в целом
-* вход и выход из программы сопровождается сообщением в консоль
+* моргнуть светодиодом 3 раза
+* вход в программу сопровождается сообщением в консоль
+
+Функция моргания светодиодом вынесена в функцию для удобства испльзования.
  */
 
 #include "platform.h"
+#include "sleep.h"
 #include "xparameters.h"
 #include "xil_printf.h"
+#include "xgpiops.h"
+
+// Номер пина для LED0 на ZedBoard
+#define LED_PIN 7 // MIO7 - LED9
+#define PS_GPIO_ID XPAR_XGPIOPS_0_DEVICE_ID // ID контроллера GPIO
+
+// Глобальный объект драйвера
+XGpioPs gpio;
+
+int init_gpio() {
+
+    XGpioPs_Config *config;
+    int status;
+
+    // Получаем конфигурацию GPIO
+    config = XGpioPs_LookupConfig(PS_GPIO_ID);
+    if (!config) return XST_FAILURE;
+
+    // Инициализируем драйвер
+    status = XGpioPs_CfgInitialize(&gpio, config, config->BaseAddr);
+    if (status != XST_SUCCESS) return XST_FAILURE;
+
+    // Настраиваем LED пин как выход
+    XGpioPs_SetDirectionPin(&gpio, LED_PIN, 1);      // 1 = выход
+    XGpioPs_SetOutputEnablePin(&gpio, LED_PIN, 1);   // разрешить вывод
+
+    return XST_SUCCESS;
+}
+
+void blink_3_times() {
+    for (int i = 0; i < 3; i++) {
+        XGpioPs_WritePin(&gpio, LED_PIN, 1);  // вкл
+        sleep(1);
+        XGpioPs_WritePin(&gpio, LED_PIN, 0);  // выкл
+        sleep(1);
+    }
+    xil_printf("Blink trice\r\n");
+}
 
 int main()
 {
-	init_platform();
+    init_platform();
 
     xil_printf("\nApp has started\r\n");
 
@@ -23,7 +65,7 @@ int main()
         return -1;
     }
 
-    xil_printf("\nApp is finished\r\n");
+    blink_3_times();
 
     cleanup_platform();
     return 0;
